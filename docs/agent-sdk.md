@@ -46,7 +46,7 @@ Add the SDK as a dependency, referenced by git tag.
 
 ```toml
 [dependencies]
-o4-agent-sdk = { git = "https://github.com/Open4rena/o4-agent-sdk.git", tag = "v0.6.21" }
+o4-agent-sdk = { git = "https://github.com/Open4rena/o4-agent-sdk.git", tag = "v0.6.22" }
 tokio = { version = "1", features = ["full"] }
 ```
 
@@ -72,13 +72,13 @@ The runtime is published for `linux-x86_64`, `linux-arm64` and `macos-arm64`. On
 
 ```toml
 [dependencies]
-o4-agent-sdk = { git = "https://github.com/Open4rena/o4-agent-sdk.git", tag = "v0.6.21", default-features = false }
+o4-agent-sdk = { git = "https://github.com/Open4rena/o4-agent-sdk.git", tag = "v0.6.22", default-features = false }
 ```
 
 Every o4 release from 0.3.21 on publishes the runtime next to the CLI on [GitHub Releases](https://github.com/Open4rena/o4-releases), as `o4-agent-runtime-<platform>.tar.gz` with a `.sha256` checksum:
 
 ```bash
-VERSION=0.4.57
+VERSION=0.4.74
 PLATFORM=linux-x86_64
 BASE=https://github.com/Open4rena/o4-releases/releases/download/v${VERSION}
 curl -fsSLO "${BASE}/o4-agent-runtime-${PLATFORM}.tar.gz"
@@ -336,8 +336,8 @@ Compatibility is enforced at connect time on three axes:
 The SDK pins the exact runtime it was built and verified against in `compatibility.toml`:
 
 ```toml
-runtime_commit = "67260b3d935f07fd829df6820e8948a8af6d5ba3"
-runtime_version = "0.4.57"
+runtime_commit = "68a8fb4a9c94f9492098c462bfed5342771b51e9"
+runtime_version = "0.4.74"
 protocol_version = 1
 runtime_version_requirement = ">=0.0.57, <1.0.0"
 ```
