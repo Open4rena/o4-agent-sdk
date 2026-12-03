@@ -5,14 +5,14 @@
 # and verified against. Update them deliberately when the runtime changes.
 
 # The o4 repository commit that provides the matching o4-agent-runtime binary.
-# This is the commit tagged v0.4.80, whose o4-agent-runtime-<platform>.tar.gz
-# is published at https://github.com/Open4rena/o4-releases/releases/tag/v0.4.80.
-runtime_commit = "dd324bccb49dd27f3aff7060677bdcbc19413bcd"
+# This is the commit tagged v0.4.81, whose o4-agent-runtime-<platform>.tar.gz
+# is published at https://github.com/Open4rena/o4-releases/releases/tag/v0.4.81.
+runtime_commit = "95fbc9459582268fe83cf0587e3431e370f97497"
 
 # The o4 runtime version at that commit. Building the SDK downloads this
 # release's o4-agent-runtime and builds it into the library; see
 # `LocalRuntime::bundled()`.
-runtime_version = "0.4.80"
+runtime_version = "0.4.81"
 
 # The JSONL wire protocol version implemented by both sides.
 protocol_version = 1
@@ -30,6 +30,6 @@ runtime_version_requirement = ">=0.0.57, <1.0.0"
 # release's own .sha256 files. The build refuses a download that does not
 # match. scripts/repin-runtime.sh rewrites this table.
 [runtime_archive_sha256]
-linux-x86_64 = "53b15fc5ba95eaee65644be0d763f6f81b1c42f6347914b6f6150f371db0a6bb"
-linux-arm64 = "521d2e917b9788c11e662e67b7e7454931df592427398f36a7bbcdf3eb8af18e"
-macos-arm64 = "d4a03459f024b9418792d1800bd87c6f1e6f6624ff84d4eec7ae5aff8f338801"
+linux-x86_64 = "26168b0dc23558cab4dfbb7305dd766d0d0d7cf78f843bf536dff64ad03fb679"
+linux-arm64 = "81e787a7d6ba9c5b53d5109b611ed7df1172728f02d97b02208bbb7d2557bd2a"
+macos-arm64 = "ff5b93b7c929d07a114f6592afce61e82961de136ba8614f74cd9cb230c6143b"
