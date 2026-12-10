@@ -7,8 +7,8 @@
 #   curl -fsSL <release>/<archive>.sha256
 # The release must match the version line below.
 #
-# version 0.5.30
-69deb93818ac282ce88f2c37d6e47aeced02607d8c5a3b60d1d1ee9db12a832d  o4-agent-runtime-linux-x86_64.tar.gz
-a756482d3a0e4b0aa5d61d59fb2b777345fc9ec5fd6312300117080905fcd34c  o4-agent-runtime-macos-arm64.tar.gz
-f413c48395b3b532f9c4a75d58fc6dfbfb430798b37fbec96bc3bdf8d0f7ae8e  o4-linux-x86_64.tar.gz
-ac6b548d788aefb99bd9c8acab5f8c93e6b085112966011f611b798b59957f3d  o4-macos-arm64.tar.gz
+# version 0.5.31
+a321c9307fc3fde54abf8f27f862ec2002deb2ea7cf96358750499d826a3af43  o4-agent-runtime-linux-x86_64.tar.gz
+56bba769c3beb138afe829b2993723e77c1779f9b12064d4bc2f4f802587fc76  o4-agent-runtime-macos-arm64.tar.gz
+372645684f02dc35bda8b25ba28f3ed2b71ab1e23a880bca6a26aac545b4c659  o4-linux-x86_64.tar.gz
+ff011114d431a55fea7e8ba9da84c5539ec7b99eaed0aed636c1f77e886e4bd4  o4-macos-arm64.tar.gz
