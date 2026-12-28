@@ -30,9 +30,9 @@ async fn summarize(client: &Client, model: &str, cwd: &Path) -> o4_agent_sdk::Re
 
 ## Durable, multi-turn conversations
 
-`SessionOptions::new(model, cwd)` selects the model and workspace. Additional builders are `session_id`, `system_prompt`, `reasoning`, `execution_policy`, `mcp_server` (repeatable; it appends to the public `mcp_servers` list), and `context`. Its fields are also public. Let the runtime assign an ID unless the application has a collision-safe ID scheme.
+`SessionOptions::new(model, cwd)` selects the model and workspace. Additional builders are `session_id`, `system_prompt`, `reasoning`, `service_tier`, `execution_policy`, `mcp_server` (repeatable; it appends to the public `mcp_servers` list), and `context`. Its fields are also public. Let the runtime assign an ID unless the application has a collision-safe ID scheme.
 
-`Reasoning::{Minimal, Low, Medium, High}` requests an effort level; actual support depends on the model. Do not change the user's model/effort without a reason and approval.
+`Reasoning::{Minimal, Low, Medium, High}` requests an effort level; actual support depends on the model. `service_tier` requests an inference speed tier (`"standard"`, `"priority"`/`"fast"`, or `"ultrafast"`) on runtimes/models that advertise it, and `Session::configure_service_tier` updates a live session in-place and returns `SessionConfigured`. Do not change the user's model/effort/speed without a reason and approval.
 
 `Context` carries optional `workspace_id`, `user_id`, and `correlation_id`. It is event metadata, not conversation content or an access-control boundary. A system prompt is guidance, not a substitute for execution policy.
 

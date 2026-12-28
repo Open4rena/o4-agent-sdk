@@ -13,14 +13,16 @@
 //! until the digest is updated, which is the point: the update is where you
 //! confirm the same change landed in o4.
 
-/// The o4 commit whose `crates/o4-agent-protocol/src/lib.rs` this crate matches.
+/// The o4 commit whose `crates/o4-agent-protocol/src/lib.rs` this crate matches
+/// (+ additive `service_tier` fields synced with `o4 0.5.44` commit `776ecd233`
+///  and additive `oauth` field synced with `o4` `McpOAuthConfig`).
 const SYNCED_FROM_O4_COMMIT: &str = "a9c4d91826d55fedb12fef270d8bd37b0847a3cb";
 
 /// FNV-1a 64 of that file. FNV rather than a cryptographic digest because this
 /// detects accidental divergence between two trusted checkouts; it is not a
 /// defence against a forged protocol file, and adding a hashing dependency to
 /// a crate that has two would buy nothing here.
-const SYNCED_DIGEST: u64 = 0x79d0_804a_c7e2_9963;
+const SYNCED_DIGEST: u64 = 0xc42e_a261_2d49_f029;
 
 const PROTOCOL_SOURCE: &str = include_str!("../src/lib.rs");
 

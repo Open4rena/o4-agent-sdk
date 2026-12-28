@@ -11,8 +11,8 @@ use futures_core::Stream;
 use o4_agent_protocol::{
     capabilities, ApprovalDecision, ApprovalRequested, Command, Context, Event, EventEnvelope,
     ExecutionPolicy, McpServerConfig, Reasoning, RequestEnvelope, RunCompleted, RunStatus,
-    RuntimeReady, SessionSummary, Usage, WorkActionKind, WorkChanged, WorkListed, SDK_CAPABILITIES,
-    SUPPORTED_PROTOCOL_VERSIONS,
+    RuntimeReady, SessionConfigured, SessionSummary, Usage, WorkActionKind, WorkChanged,
+    WorkListed, SDK_CAPABILITIES, SUPPORTED_PROTOCOL_VERSIONS,
 };
 use semver::{Version, VersionReq};
 use serde_json::Value;
@@ -118,6 +118,7 @@ pub struct SessionOptions {
     pub cwd: PathBuf,
     pub system_prompt: Option<String>,
     pub reasoning: Option<Reasoning>,
+    pub service_tier: Option<String>,
     pub execution_policy: Option<ExecutionPolicy>,
     pub mcp_servers: Vec<McpServerConfig>,
     pub context: Option<Context>,
@@ -131,6 +132,7 @@ impl SessionOptions {
             cwd: cwd.into(),
             system_prompt: None,
             reasoning: None,
+            service_tier: None,
             execution_policy: None,
             mcp_servers: Vec::new(),
             context: None,
@@ -149,6 +151,11 @@ impl SessionOptions {
 
     pub fn reasoning(mut self, reasoning: Reasoning) -> Self {
         self.reasoning = Some(reasoning);
+        self
+    }
+
+    pub fn service_tier(mut self, service_tier: impl Into<String>) -> Self {
+        self.service_tier = Some(service_tier.into());
         self
     }
 
@@ -564,6 +571,7 @@ impl Client {
             cwd,
             system_prompt: options.system_prompt,
             reasoning: options.reasoning,
+            service_tier: options.service_tier,
             execution_policy: options.execution_policy,
             mcp_servers: options.mcp_servers,
             context: options.context,
@@ -775,6 +783,42 @@ impl Session {
         self.client
             .start_run(self.id.to_string(), prompt.into(), options)
             .await
+    }
+
+    /// Reconfigure the live session's inference speed tier (`"priority"`, `"fast"`,
+    /// `"ultrafast"`, or `"standard"`/`""` to clear) without recreating the session.
+    pub async fn configure_service_tier(
+        &self,
+        service_tier: impl Into<String>,
+    ) -> Result<SessionConfigured> {
+        if self.closed.load(Ordering::Acquire) {
+            return Err(Error::SessionClosed {
+                session_id: self.id.to_string(),
+            });
+        }
+        let envelope = self
+            .client
+            .request_terminal(
+                Command::SessionConfigure {
+                    session_id: self.id.to_string(),
+                    model: None,
+                    reasoning: None,
+                    service_tier: Some(service_tier.into()),
+                    permission_mode: None,
+                    title: None,
+                },
+                PendingKind::SessionConfigure,
+            )
+            .await?;
+        match envelope.event {
+            Event::SessionConfigured(configured) => Ok(configured),
+            other => Err(Error::ProtocolViolation {
+                reason: format!(
+                    "session_configure terminated with `{}` instead of `session_configured`",
+                    other.event_type()
+                ),
+            }),
+        }
     }
 
     /// Unload the session from this runtime. The wire command does not delete
@@ -1127,6 +1171,7 @@ enum PendingKind {
     Handshake,
     SessionCreate,
     SessionResume,
+    SessionConfigure,
     SessionClose,
     SessionList,
     SessionAttach,
@@ -1146,6 +1191,7 @@ impl PendingKind {
                 (Self::Handshake, Event::RuntimeReady(_))
                     | (Self::SessionCreate, Event::SessionCreated(_))
                     | (Self::SessionResume, Event::SessionResumed(_))
+                    | (Self::SessionConfigure, Event::SessionConfigured(_))
                     | (Self::SessionClose, Event::SessionClosed(_))
                     | (Self::SessionList, Event::SessionListed(_))
                     | (Self::SessionAttach, Event::SessionAttached(_))
@@ -1455,7 +1501,12 @@ impl Inner {
             // client, in the same way they raise the request itself. Nothing
             // here waits on it: an application answers through the request
             // it was given.
-            if envelope.request_id.is_empty() && matches!(envelope.event, Event::RequestResolved(_))
+            //
+            // `o4-agent-runtime` also emits non-fatal session warnings (such as
+            // skipped plugins or invalid agent definitions) with an empty
+            // `request_id` during `session_create`.
+            if envelope.request_id.is_empty()
+                && matches!(envelope.event, Event::RequestResolved(_) | Event::Warning(_))
             {
                 return Ok(());
             }
