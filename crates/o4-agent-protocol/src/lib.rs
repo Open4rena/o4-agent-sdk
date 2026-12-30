@@ -73,6 +73,10 @@ pub struct Context {
     pub correlation_id: Option<String>,
 }
 
+// Creating a session carries everything the session is made from, so it is
+// far larger than the other commands; boxing its fields would change a
+// public type for no real gain, since it is sent once per session.
+#[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Command {
@@ -2206,7 +2210,10 @@ mod tests {
         });
         let encoded = serde_json::to_value(&configured).unwrap();
         assert_eq!(encoded["service_tier"], "priority");
-        assert_eq!(serde_json::from_value::<Event>(encoded).unwrap(), configured);
+        assert_eq!(
+            serde_json::from_value::<Event>(encoded).unwrap(),
+            configured
+        );
 
         let legacy_summary: SessionSummary = serde_json::from_value(serde_json::json!({
             "session_id": "s1",

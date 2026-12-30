@@ -1506,7 +1506,10 @@ impl Inner {
             // skipped plugins or invalid agent definitions) with an empty
             // `request_id` during `session_create`.
             if envelope.request_id.is_empty()
-                && matches!(envelope.event, Event::RequestResolved(_) | Event::Warning(_))
+                && matches!(
+                    envelope.event,
+                    Event::RequestResolved(_) | Event::Warning(_)
+                )
             {
                 return Ok(());
             }

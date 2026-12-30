@@ -22,7 +22,7 @@ const SYNCED_FROM_O4_COMMIT: &str = "a9c4d91826d55fedb12fef270d8bd37b0847a3cb";
 /// detects accidental divergence between two trusted checkouts; it is not a
 /// defence against a forged protocol file, and adding a hashing dependency to
 /// a crate that has two would buy nothing here.
-const SYNCED_DIGEST: u64 = 0xc42e_a261_2d49_f029;
+const SYNCED_DIGEST: u64 = 0x742b_dc4e_cf39_d0f5;
 
 const PROTOCOL_SOURCE: &str = include_str!("../src/lib.rs");
 
