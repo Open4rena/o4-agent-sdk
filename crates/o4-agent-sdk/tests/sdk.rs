@@ -1131,6 +1131,7 @@ async fn policy_and_mcp_use_exact_wire_fields_and_debug_redacts_values() {
         url: "https://credential@example.invalid/sse".into(),
         headers: BTreeMap::from([("Authorization".into(), "Bearer header-secret".into())]),
         tool_timeout_sec: None,
+        oauth: None,
     };
     for debug in [format!("{stdio:?}"), format!("{sse:?}")] {
         assert!(!debug.contains("argument-secret"));
@@ -1358,6 +1359,7 @@ async fn listing_reports_hosted_sessions_with_their_directories() {
                     owner: OwnerWire::Local,
                     owner_generation: 0,
                     reasoning: None,
+                    service_tier: None,
                     permission_mode: None,
                     messages_len: None,
                 }],
@@ -1779,6 +1781,51 @@ async fn a_settled_notice_does_not_end_the_connection() {
     runtime.await.unwrap();
 }
 
+#[tokio::test]
+async fn a_warning_with_empty_request_id_during_session_create_does_not_end_the_connection() {
+    let (transport, mut peer, _) = memory_pair("");
+    let runtime = tokio::spawn(async move {
+        handshake_with_daemon(&mut peer).await;
+        let create = peer.request().await;
+        assert!(matches!(create.command, Command::SessionCreate { .. }));
+        peer.send(
+            "",
+            Some("s-warn"),
+            None,
+            Event::Warning(WarningEvent {
+                message: "plugin skipped".into(),
+                code: Some("plugin_load_failed".into()),
+            }),
+        );
+        peer.send(
+            &create.request_id,
+            Some("s-warn"),
+            None,
+            Event::SessionCreated(SessionEvent {
+                session_id: Some("s-warn".into()),
+            }),
+        );
+        let listed = peer.request().await;
+        assert!(matches!(listed.command, Command::SessionList));
+        peer.send(
+            &listed.request_id,
+            None,
+            None,
+            Event::SessionListed(SessionListed::default()),
+        );
+        peer
+    });
+
+    let client = Client::connect(transport).await.unwrap();
+    let session = client
+        .create_session(SessionOptions::new("claude-sonnet-4-6", "/tmp"))
+        .await
+        .expect("empty-request-id warning must not fail session_create");
+    assert_eq!(session.id(), "s-warn");
+    assert!(client.list_sessions().await.unwrap().is_empty());
+    runtime.await.unwrap();
+}
+
 /// Another client may answer first. That is the design (daemon-core R3.3), not
 /// a failure the application has to treat as one.
 #[tokio::test]
@@ -1947,4 +1994,81 @@ async fn the_approval_stream_is_handed_out_once() {
     // Splitting requests between two readers would mean some go unanswered,
     // and an unanswered request parks its run.
     assert!(client.approvals().await.is_err());
+}
+
+#[tokio::test]
+async fn service_tier_flows_through_session_create_and_configure() {
+    let (transport, mut peer, _) = memory_pair("");
+    let commands = Arc::new(Mutex::new(Vec::new()));
+    let commands_task = Arc::clone(&commands);
+    let runtime = tokio::spawn(async move {
+        handshake(&mut peer).await;
+        let create = peer.request().await;
+        commands_task.lock().unwrap().push(create.command.clone());
+        peer.send(
+            &create.request_id,
+            Some("s-tier"),
+            None,
+            Event::SessionCreated(SessionEvent::default()),
+        );
+
+        let configure = peer.request().await;
+        commands_task
+            .lock()
+            .unwrap()
+            .push(configure.command.clone());
+        peer.send(
+            &configure.request_id,
+            Some("s-tier"),
+            None,
+            Event::SessionConfigured(o4_agent_sdk::SessionConfigured {
+                session_id: "s-tier".into(),
+                model: None,
+                reasoning: None,
+                service_tier: Some("ultrafast".into()),
+                permission_mode: None,
+                title: None,
+            }),
+        );
+
+        let close = peer.request().await;
+        commands_task.lock().unwrap().push(close.command.clone());
+        peer.send(
+            &close.request_id,
+            Some("s-tier"),
+            None,
+            Event::SessionClosed(SessionEvent::default()),
+        );
+        peer
+    });
+
+    let client = Client::connect(transport).await.unwrap();
+    let session = client
+        .create_session(
+            SessionOptions::new("openai-codex:gpt-6.3-astra", cwd()).service_tier("priority"),
+        )
+        .await
+        .unwrap();
+    let configured = session.configure_service_tier("ultrafast").await.unwrap();
+    assert_eq!(configured.service_tier.as_deref(), Some("ultrafast"));
+    session.close().await.unwrap();
+    runtime.await.unwrap();
+
+    let commands = commands.lock().unwrap();
+    assert!(matches!(
+        &commands[0],
+        Command::SessionCreate {
+            service_tier: Some(tier),
+            ..
+        } if tier == "priority"
+    ));
+    assert!(matches!(
+        &commands[1],
+        Command::SessionConfigure {
+            service_tier: Some(tier),
+            model: None,
+            reasoning: None,
+            ..
+        } if tier == "ultrafast"
+    ));
 }

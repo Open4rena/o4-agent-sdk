@@ -92,6 +92,7 @@ fn sse_server(url: String, nonsecret_headers: BTreeMap<String, String>) -> McpSe
         url,
         headers: nonsecret_headers,
         tool_timeout_sec: None,
+        oauth: None,
     }
 }
 ```
@@ -114,6 +115,7 @@ fn http_server(url: String) -> McpServerConfig {
             ("X-Workspace".into(), "MCP_WORKSPACE_ID".into()),
         ]),
         tool_timeout_sec: None,
+        oauth: None,
     }
 }
 ```

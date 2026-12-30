@@ -18,9 +18,9 @@ pub use error::{Error, Result, RuntimeDiagnostics};
 pub use o4_agent_protocol as protocol;
 pub use o4_agent_protocol::{
     ApprovalDecision, ApprovalRequested, Context, Event, EventEnvelope, ExecutionPolicy,
-    McpServerConfig, Reasoning, RunStatus, SandboxMode, SessionSummary, Usage, WorkActionKind,
-    WorkChanged, WorkCountsWire, WorkItemWire, WorkListed, PROTOCOL_VERSION, SDK_CAPABILITIES,
-    SUPPORTED_PROTOCOL_VERSIONS,
+    McpServerConfig, Reasoning, RunStatus, SandboxMode, SessionConfigured, SessionSummary, Usage,
+    WorkActionKind, WorkChanged, WorkCountsWire, WorkItemWire, WorkListed, PROTOCOL_VERSION,
+    SDK_CAPABILITIES, SUPPORTED_PROTOCOL_VERSIONS,
 };
 pub use transport::{LocalRuntime, Transport, TransportError, TransportSource};
 

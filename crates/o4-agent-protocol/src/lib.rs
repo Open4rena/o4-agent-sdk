@@ -73,6 +73,10 @@ pub struct Context {
     pub correlation_id: Option<String>,
 }
 
+// Creating a session carries everything the session is made from, so it is
+// far larger than the other commands; boxing its fields would change a
+// public type for no real gain, since it is sent once per session.
+#[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Command {
@@ -92,6 +96,8 @@ pub enum Command {
         system_prompt: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         reasoning: Option<Reasoning>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        service_tier: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         execution_policy: Option<ExecutionPolicy>,
         #[serde(default)]
@@ -128,6 +134,8 @@ pub enum Command {
         model: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         reasoning: Option<Reasoning>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        service_tier: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         permission_mode: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -371,6 +379,41 @@ pub enum SandboxMode {
 /// Serialization includes the values needed by the runtime. The custom
 /// [`Debug`] implementation deliberately omits environment values, header
 /// values, URLs, and command arguments because they may contain credentials.
+/// OAuth 2.1 sign-in settings carried on HTTP MCP server configs.
+/// Tokens live in the shared `~/.o4/mcp-oauth/` directory, never on the wire.
+#[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct McpOAuthConfig {
+    #[serde(default)]
+    pub enabled: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub client_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub scopes: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub callback_port: Option<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub authorization_server: Option<String>,
+}
+
+impl fmt::Debug for McpOAuthConfig {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let client_id_hint = self.client_id.as_deref().map(|id| {
+            if id.starts_with("https://") {
+                id
+            } else {
+                "<configured>"
+            }
+        });
+        f.debug_struct("McpOAuthConfig")
+            .field("enabled", &self.enabled)
+            .field("client_id", &client_id_hint)
+            .field("scopes", &self.scopes)
+            .field("callback_port", &self.callback_port)
+            .field("authorization_server", &self.authorization_server)
+            .finish()
+    }
+}
+
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "transport", rename_all = "snake_case")]
 pub enum McpServerConfig {
@@ -397,6 +440,8 @@ pub enum McpServerConfig {
         /// the runtime's default of 30.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         tool_timeout_sec: Option<u64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        oauth: Option<McpOAuthConfig>,
     },
     /// MCP Streamable HTTP transport (protocol revision 2025-03-26+).
     ///
@@ -417,6 +462,8 @@ pub enum McpServerConfig {
         /// the runtime's default of 30.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         tool_timeout_sec: Option<u64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        oauth: Option<McpOAuthConfig>,
     },
 }
 
@@ -444,12 +491,14 @@ impl fmt::Debug for McpServerConfig {
                 url: _,
                 headers,
                 tool_timeout_sec,
+                oauth,
             } => f
                 .debug_struct("McpServerConfig::Sse")
                 .field("name", name)
                 .field("url", &"<redacted>")
                 .field("header_names", &headers.keys().collect::<Vec<_>>())
                 .field("tool_timeout_sec", tool_timeout_sec)
+                .field("oauth", oauth)
                 .finish(),
             Self::StreamableHttp {
                 name,
@@ -458,6 +507,7 @@ impl fmt::Debug for McpServerConfig {
                 bearer_token_env_var,
                 env_http_headers,
                 tool_timeout_sec,
+                oauth,
             } => f
                 .debug_struct("McpServerConfig::StreamableHttp")
                 .field("name", name)
@@ -466,6 +516,7 @@ impl fmt::Debug for McpServerConfig {
                 .field("bearer_token_env_var", bearer_token_env_var)
                 .field("env_http_headers", env_http_headers)
                 .field("tool_timeout_sec", tool_timeout_sec)
+                .field("oauth", oauth)
                 .finish(),
         }
     }
@@ -546,6 +597,8 @@ pub struct SessionSummary {
     pub owner_generation: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reasoning: Option<Reasoning>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub service_tier: Option<String>,
     /// The session's approval mode as o4 names it (`ask`, `accept-edits`,
     /// …), when it was created with one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -803,6 +856,8 @@ pub struct SessionConfigured {
     pub model: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reasoning: Option<Reasoning>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub service_tier: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub permission_mode: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1215,6 +1270,7 @@ mod tests {
                 session_id: "session-1".into(),
                 model: Some("anthropic/claude".into()),
                 reasoning: Some(Reasoning::High),
+                service_tier: None,
                 permission_mode: Some("ask".into()),
                 title: Some("Fix login".into()),
             },
@@ -1280,6 +1336,7 @@ mod tests {
                 session_id: "session-1".into(),
                 model: Some("anthropic/claude".into()),
                 reasoning: Some(Reasoning::High),
+                service_tier: None,
                 permission_mode: Some("ask".into()),
                 title: Some("Fix login".into()),
             }),
@@ -1518,6 +1575,7 @@ mod tests {
                     owner: OwnerWire::Local,
                     owner_generation: 0,
                     reasoning: None,
+                    service_tier: None,
                     permission_mode: Some("ask".into()),
                     messages_len: None,
                 }],
@@ -1647,6 +1705,7 @@ mod tests {
             url: "https://token@example.invalid/?key=secret".into(),
             headers: BTreeMap::from([("Authorization".into(), "Bearer secret".into())]),
             tool_timeout_sec: None,
+            oauth: None,
         };
         let debug = format!("{mcp:?}");
         assert!(!debug.contains("Bearer secret"));
@@ -1667,6 +1726,7 @@ mod tests {
             bearer_token_env_var: Some("MCP_TOKEN".into()),
             env_http_headers: BTreeMap::from([("X-Org".into(), "MCP_ORG".into())]),
             tool_timeout_sec: None,
+            oauth: None,
         };
 
         // Debug never shows the URL or header values; env var *names* are
@@ -1693,11 +1753,13 @@ mod tests {
             bearer_token_env_var: None,
             env_http_headers: BTreeMap::new(),
             tool_timeout_sec: None,
+            oauth: None,
         })
         .unwrap();
         assert!(bare.get("bearer_token_env_var").is_none());
         assert!(bare.get("env_http_headers").is_none());
         assert!(bare.get("tool_timeout_sec").is_none());
+        assert!(bare.get("oauth").is_none());
     }
 
     /// A server's tool time limit is carried when set, and a config from
@@ -1935,6 +1997,7 @@ mod tests {
             cwd: "/tmp/p".into(),
             system_prompt: None,
             reasoning: None,
+            service_tier: None,
             execution_policy: None,
             mcp_servers: Vec::new(),
             context: None,
@@ -2021,6 +2084,7 @@ mod tests {
             cwd: "/tmp/p".into(),
             system_prompt: None,
             reasoning: None,
+            service_tier: None,
             execution_policy: None,
             mcp_servers: Vec::new(),
             context: None,
@@ -2093,5 +2157,72 @@ mod tests {
             asking
         );
         assert_eq!(capabilities::PLUGIN_CAPABILITIES, "plugin_capabilities");
+    }
+
+    #[test]
+    fn service_tier_fields_round_trip_and_stay_additive() {
+        let create = Command::SessionCreate {
+            session_id: Some("s1".into()),
+            model: "openai-codex:gpt-6.3-astra".into(),
+            cwd: "/tmp/p".into(),
+            system_prompt: None,
+            reasoning: None,
+            service_tier: Some("fast".into()),
+            execution_policy: None,
+            mcp_servers: Vec::new(),
+            context: None,
+            permission_mode: None,
+            instructions: None,
+        };
+        let encoded = serde_json::to_value(RequestEnvelope::new("r1", create.clone())).unwrap();
+        assert_eq!(encoded["command"]["service_tier"], "fast");
+        assert_eq!(
+            serde_json::from_value::<RequestEnvelope>(encoded)
+                .unwrap()
+                .command,
+            create
+        );
+
+        let configure = Command::SessionConfigure {
+            session_id: "s1".into(),
+            model: None,
+            reasoning: None,
+            service_tier: Some("priority".into()),
+            permission_mode: None,
+            title: None,
+        };
+        let encoded = serde_json::to_value(RequestEnvelope::new("r2", configure.clone())).unwrap();
+        assert_eq!(encoded["command"]["service_tier"], "priority");
+        assert_eq!(
+            serde_json::from_value::<RequestEnvelope>(encoded)
+                .unwrap()
+                .command,
+            configure
+        );
+
+        let configured = Event::SessionConfigured(SessionConfigured {
+            session_id: "s1".into(),
+            model: None,
+            reasoning: None,
+            service_tier: Some("priority".into()),
+            permission_mode: None,
+            title: None,
+        });
+        let encoded = serde_json::to_value(&configured).unwrap();
+        assert_eq!(encoded["service_tier"], "priority");
+        assert_eq!(
+            serde_json::from_value::<Event>(encoded).unwrap(),
+            configured
+        );
+
+        let legacy_summary: SessionSummary = serde_json::from_value(serde_json::json!({
+            "session_id": "s1",
+            "cwd": "/tmp/p",
+            "created_at": "2026-12-11T00:00:00Z",
+            "last_activity_at": "2026-12-11T00:00:00Z",
+            "owner": "local"
+        }))
+        .unwrap();
+        assert_eq!(legacy_summary.service_tier, None);
     }
 }
